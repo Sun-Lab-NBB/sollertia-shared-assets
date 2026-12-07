@@ -6,7 +6,7 @@ from typing import Literal
 from pathlib import Path
 
 import click
-from ataraxis_base_utilities import LogLevel, console, ensure_directory_exists
+from ataraxis_base_utilities import LogLevel, console, guard_agent_call, ensure_directory_exists
 from ataraxis_data_structures import delete_directory
 
 from ..enums import CredentialsTypes
@@ -30,8 +30,77 @@ _TEMPLATE_SUFFIXES: tuple[str, str] = (".yaml", ".yml")
 """The filename suffixes that make a YAML file a task template. The Unity catalog preflight scans both suffixes and
 the Editor's template picker offers both as its file filter, so both name a live catalog member."""
 
+_MCP_SERVER: str = "sollertia-shared-assets"
+"""The name of the MCP server whose tools replace the CLI commands for AI agents."""
 
-@click.group("slsa", context_settings=_CONTEXT_SETTINGS)
+_CLI_REFERENCE_SKILL: str = "assets:cli-reference"
+"""The name of the skill that documents when an AI agent may run a CLI command."""
+
+_AGENT_REPLACEMENTS: dict[str, str | None] = {
+    "slsa mcp": None,
+    "slsa get directory": "the read_working_directory_tool tool",
+    "slsa get data-root": "the read_data_root_tool tool",
+    "slsa get credentials": "the read_credentials_tool tool",
+    "slsa get templates": "the read_task_templates_directory_tool tool",
+    "slsa get projects": "the get_data_root_overview_tool tool",
+    "slsa get experiments": "the discover_experiments_tool tool",
+    "slsa configure directory": "the set_working_directory_tool tool",
+    "slsa configure data-root": "the set_data_root_tool tool",
+    "slsa configure credentials": "the set_credentials_tool tool",
+    "slsa configure templates": "the set_task_templates_directory_tool tool",
+    "slsa configure project": "the create_project_tool tool",
+    "slsa delete template": "the delete_template_tool tool",
+    "slsa delete experiment": "the delete_experiment_configuration_tool tool",
+    "slsa delete project": "the delete_project_tool tool",
+}
+"""Maps the full name of every CLI command to the MCP tools that replace it for AI agents, or to None for a command
+that AI agents may run."""
+
+
+class _AgentGuardedGroup(click.Group):
+    """Refuses an AI agent's call to any subcommand replaced by an MCP tool."""
+
+    group_class = type
+    """Makes every subgroup declared through this group's group() decorator a guarded group as well."""
+
+    def resolve_command(
+        self, ctx: click.Context, args: list[str]
+    ) -> tuple[str | None, click.Command | None, list[str]]:
+        """Resolves the called subcommand, refusing an AI agent's call to a command replaced by an MCP tool.
+
+        Args:
+            ctx: The context of this group's invocation.
+            args: The remaining command-line arguments, starting with the subcommand name.
+
+        Returns:
+            A tuple of the subcommand name, the subcommand, and the arguments that follow the subcommand name.
+
+        Raises:
+            PermissionError: If an AI agent calls a command replaced by an MCP tool.
+        """
+        name, command, remaining = super().resolve_command(ctx=ctx, args=args)
+        if command is None or isinstance(command, click.Group):
+            return name, command, remaining
+
+        command_path = f"{ctx.command.name} {command.name}"
+        parent = ctx.parent
+        while parent is not None:
+            command_path = f"{parent.command.name} {command_path}"
+            parent = parent.parent
+
+        # Forwards only Click's own help flags, since the guard lets through any call carrying '-h', which this CLI
+        # never treats as a help request.
+        guard_agent_call(
+            server=_MCP_SERVER,
+            command=command_path,
+            replacement=_AGENT_REPLACEMENTS[command_path],
+            skill=_CLI_REFERENCE_SKILL,
+            arguments=[argument for argument in remaining if argument in ctx.help_option_names],
+        )
+        return name, command, remaining
+
+
+@click.group("slsa", cls=_AgentGuardedGroup, context_settings=_CONTEXT_SETTINGS)
 def slsa_cli() -> None:
     """Provides the entry point for all interactive sollertia-shared-assets library components."""
 

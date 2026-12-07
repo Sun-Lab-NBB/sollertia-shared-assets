@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 # Project metadata section. Provides the general ID information about the project.
 [project]
 name = "sollertia-shared-assets"
-version = "10.0.0"
+version = "10.0.1"
 description = "Provides data acquisition and processing assets shared between Sollertia platform libraries."
 readme = "README.md"
 license = "Apache-2.0"
@@ -43,7 +43,7 @@ classifiers = [
 dependencies = [
     # Ataraxis Libraries
     "ataraxis-time>=7,<8",
-    "ataraxis-base-utilities>=7,<8",
+    "ataraxis-base-utilities>=7.1,<8",   # 7.1 first exports guard_agent_call
     "ataraxis-data-structures>=7.1,<8",  # 7.1 first exports atomic_write and index_marker_files
 
     # Configuration and CLI
@@ -223,7 +223,7 @@ addopts = "--import-mode=importlib"
 
 # Excludes the interface package from coverage measurement in full, which is the project convention for interface
 # modules. The package holds the Click commands, the MCP tool modules, the shared MCP helpers in 'mcp_instance.py',
-# and the server bootstrap in 'mcp_server.py', and no test in the suite imports any of them.
+# and the server bootstrap in 'mcp_server.py'.
 [tool.coverage.run]
 # Measures both arms of every conditional alongside the statements, so a guard whose false arm no input can reach
 # fails the gate instead of passing unnoticed. Declared here rather than as a '--cov-branch' flag, since the setting
