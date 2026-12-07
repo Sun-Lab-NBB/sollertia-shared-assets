@@ -1,6 +1,8 @@
 from typing import Literal
 from pathlib import Path
 
+import click
+
 from ..enums import CredentialsTypes as CredentialsTypes
 from .mcp_server import run_server as run_server
 from ..credentials import (
@@ -23,6 +25,15 @@ from ..data_hierarchy import (
 
 _CONTEXT_SETTINGS: dict[str, int]
 _TEMPLATE_SUFFIXES: tuple[str, str]
+_MCP_SERVER: str
+_CLI_REFERENCE_SKILL: str
+_AGENT_REPLACEMENTS: dict[str, str | None]
+
+class _AgentGuardedGroup(click.Group):
+    group_class = type
+    def resolve_command(
+        self, ctx: click.Context, args: list[str]
+    ) -> tuple[str | None, click.Command | None, list[str]]: ...
 
 def slsa_cli() -> None: ...
 def run_mcp_server(transport: Literal["stdio", "streamable-http"]) -> None: ...
